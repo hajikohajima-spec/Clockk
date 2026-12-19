@@ -1,0 +1,6 @@
+{
+  "name": "Nocturne",
+  "description": "Sleek dark alarm clock with customizable ringtones, device audio picker, sleep timer, live weather updates, world time tab and home screen widget, precision stopwatch, bedtime reminder notifications, and full sound settings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
