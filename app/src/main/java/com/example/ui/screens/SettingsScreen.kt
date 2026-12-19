@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Snooze
@@ -85,6 +87,7 @@ fun SettingsScreen(
     onOpenWeatherCityPicker: () -> Unit,
     onToggleCelsius: (Boolean) -> Unit,
     onToggleDarkTheme: (Boolean) -> Unit,
+    onToggleMaterialYou: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -470,6 +473,38 @@ fun SettingsScreen(
                             checked = settings.sleekDarkTheme,
                             onCheckedChange = onToggleDarkTheme,
                             modifier = Modifier.testTag("settings_dark_mode_switch")
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Palette, contentDescription = null, tint = primary)
+                            Column {
+                                Text("Material You Theme", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = if (supportsDynamic) "Adapt colors to your wallpaper"
+                                    else "Requires Android 12 or newer",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = settings.materialYouEnabled && supportsDynamic,
+                            enabled = supportsDynamic,
+                            onCheckedChange = onToggleMaterialYou,
+                            modifier = Modifier.testTag("settings_material_you_switch")
                         )
                     }
 

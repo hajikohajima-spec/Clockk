@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,15 +21,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddAlarm
-import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Refresh
@@ -36,16 +40,24 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,7 +73,6 @@ import androidx.compose.ui.unit.sp
 import com.example.data.AlarmEntity
 import com.example.data.AppSettings
 import com.example.data.TimeFormatUtils
-import com.example.data.WeatherSnapshot
 import com.example.data.WeatherUiState
 import com.example.ui.SleepTimerUiState
 import com.example.ui.components.GlassCard
@@ -70,6 +81,9 @@ import com.example.ui.components.weatherIconForCode
 import com.example.ui.theme.MonoPrecisionFont
 import com.example.ui.theme.SkyMoonlight
 
+private const val UNGROUPED_LABEL = "Ungrouped"
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmsScreen(
     alarms: List<AlarmEntity>,
@@ -84,6 +98,7 @@ fun AlarmsScreen(
     onAddAlarm: () -> Unit,
     onEditAlarm: (AlarmEntity) -> Unit,
     onToggleAlarm: (AlarmEntity, Boolean) -> Unit,
+    onToggleAlarmGroup: (String, Boolean) -> Unit,
     onDeleteAlarm: (AlarmEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -92,6 +107,33 @@ fun AlarmsScreen(
             .minOfOrNull {
                 TimeFormatUtils.computeNextTriggerMillis(it.hour, it.minute, it.repeatDaysMask, nowMs)
             }
+    }
+
+    // Group alarms cleanly by groupName (named groups sorted alphabetically, ungrouped last)
+    val groupedAlarms = remember(alarms) {
+        val grouped = alarms.groupBy { it.groupName.trim() }
+        val sortedKeys = grouped.keys.sortedWith(
+            compareBy<String> { it.isEmpty() }.thenBy { it.lowercase() }
+        )
+        sortedKeys.map { key -> key to grouped[key].orEmpty() }
+    }
+    val hasNamedGroups = remember(groupedAlarms) {
+        groupedAlarms.any { it.first.isNotEmpty() }
+    }
+    val collapsedGroups = remember { mutableStateMapOf<String, Boolean>() }
+    var selectedFilterGroup by remember { mutableStateOf<String?>(null) }
+
+    // Reset filter if that group no longer exists
+    LaunchedEffect(groupedAlarms) {
+        val currentFilter = selectedFilterGroup
+        if (currentFilter != null && groupedAlarms.none { it.first == currentFilter }) {
+            selectedFilterGroup = null
+        }
+    }
+
+    val visibleGroups = remember(groupedAlarms, selectedFilterGroup) {
+        val filter = selectedFilterGroup
+        if (filter == null) groupedAlarms else groupedAlarms.filter { it.first == filter }
     }
 
     val primary = MaterialTheme.colorScheme.primary
@@ -279,7 +321,7 @@ fun AlarmsScreen(
                         "${sleepTimerState.selectedMinutes} min"
                     },
                     subtitle = if (sleepTimerState.running) "Counting down" else "Fade audio & rest",
-                    accent = SkyMoonlight,
+                    accent = MaterialTheme.colorScheme.secondary,
                     active = sleepTimerState.running,
                     onClick = onOpenSleepTimer,
                     modifier = Modifier
@@ -318,13 +360,43 @@ fun AlarmsScreen(
                 trailing = {
                     if (alarms.isNotEmpty()) {
                         Text(
-                            text = "Snooze ${settings.snoozeDurationMinutes}m",
+                            text = "Swipe left to delete",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             )
+        }
+
+        // Group filter chips (shown when named groups exist)
+        if (hasNamedGroups) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GroupFilterPill(
+                        label = "All",
+                        count = alarms.size,
+                        selected = selectedFilterGroup == null,
+                        onClick = { selectedFilterGroup = null }
+                    )
+                    groupedAlarms.forEach { (key, list) ->
+                        val title = key.ifEmpty { UNGROUPED_LABEL }
+                        GroupFilterPill(
+                            label = title,
+                            count = list.size,
+                            selected = selectedFilterGroup == key,
+                            onClick = {
+                                selectedFilterGroup = if (selectedFilterGroup == key) null else key
+                            }
+                        )
+                    }
+                }
+            }
         }
 
         if (alarms.isEmpty()) {
@@ -357,7 +429,7 @@ fun AlarmsScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Tap the + button to set a wake-up alarm with custom ringtones or your own audio files.",
+                            text = "Tap the + button to set wake-up alarms, assign them to groups, and pick custom audio files.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -365,17 +437,236 @@ fun AlarmsScreen(
                 }
             }
         } else {
-            items(alarms, key = { it.id }) { alarm ->
-                AlarmRowCard(
-                    alarm = alarm,
-                    use24Hour = settings.use24HourFormat,
-                    globalVibration = settings.vibrationEnabled,
-                    onClick = { onEditAlarm(alarm) },
-                    onToggle = { onToggleAlarm(alarm, it) },
-                    onDelete = { onDeleteAlarm(alarm) }
+            visibleGroups.forEach { (groupKey, groupList) ->
+                val isCollapsed = collapsedGroups[groupKey] == true
+                if (hasNamedGroups) {
+                    item(key = "group_header_${groupKey.ifEmpty { "_ungrouped" }}") {
+                        AlarmGroupHeaderCard(
+                            groupName = groupKey.ifEmpty { UNGROUPED_LABEL },
+                            activeCount = groupList.count { it.enabled },
+                            totalCount = groupList.size,
+                            allEnabled = groupList.any { it.enabled },
+                            collapsed = isCollapsed,
+                            onToggleExpand = { collapsedGroups[groupKey] = !isCollapsed },
+                            onToggleAll = { enableAll -> onToggleAlarmGroup(groupKey, enableAll) }
+                        )
+                    }
+                }
+
+                if (!isCollapsed || !hasNamedGroups) {
+                    items(groupList, key = { it.id }) { alarm ->
+                        SwipeableAlarmItem(
+                            alarm = alarm,
+                            use24Hour = settings.use24HourFormat,
+                            globalVibration = settings.vibrationEnabled,
+                            showGroupBadge = !hasNamedGroups && alarm.groupName.isNotBlank(),
+                            onClick = { onEditAlarm(alarm) },
+                            onToggle = { onToggleAlarm(alarm, it) },
+                            onDelete = { onDeleteAlarm(alarm) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupFilterPill(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = CircleShape,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = Modifier
+            .height(40.dp)
+            .clip(CircleShape)
+            .clickable { onClick() }
+            .testTag("group_filter_${label.lowercase()}")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                text = "$count",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlarmGroupHeaderCard(
+    groupName: String,
+    activeCount: Int,
+    totalCount: Int,
+    allEnabled: Boolean,
+    collapsed: Boolean,
+    onToggleExpand: () -> Unit,
+    onToggleAll: (Boolean) -> Unit
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
+        border = BorderStroke(
+            1.dp,
+            if (allEnabled) primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { onToggleExpand() }
+            .testTag("alarm_group_header_${groupName.lowercase()}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FolderOpen,
+                    contentDescription = null,
+                    tint = if (allEnabled) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column {
+                    Text(
+                        text = groupName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "$activeCount of $totalCount active",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (activeCount > 0) primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Switch(
+                    checked = allEnabled,
+                    onCheckedChange = onToggleAll,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = primary
+                    ),
+                    modifier = Modifier.testTag("alarm_group_switch_${groupName.lowercase()}")
+                )
+                Icon(
+                    imageVector = if (collapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                    contentDescription = if (collapsed) "Expand group" else "Collapse group",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeableAlarmItem(
+    alarm: AlarmEntity,
+    use24Hour: Boolean,
+    globalVibration: Boolean,
+    showGroupBadge: Boolean,
+    onClick: () -> Unit,
+    onToggle: (Boolean) -> Unit,
+    onDelete: () -> Unit
+) {
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) {
+                onDelete()
+                true
+            } else {
+                false
+            }
+        }
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true,
+        backgroundContent = {
+            val isDeleting = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
+            val bgColor by animateColorAsState(
+                targetValue = if (isDeleting) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.error.copy(alpha = 0.25f),
+                label = "swipe_delete_bg"
+            )
+            val contentTint = if (isDeleting) MaterialTheme.colorScheme.onError
+            else MaterialTheme.colorScheme.error
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(bgColor)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Delete alarm",
+                        tint = contentTint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "Delete",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = contentTint
+                    )
+                }
+            }
+        },
+        modifier = Modifier.testTag("swipe_alarm_${alarm.id}")
+    ) {
+        AlarmRowCard(
+            alarm = alarm,
+            use24Hour = use24Hour,
+            globalVibration = globalVibration,
+            showGroupBadge = showGroupBadge,
+            onClick = onClick,
+            onToggle = onToggle,
+            onDelete = onDelete
+        )
     }
 }
 
@@ -659,6 +950,7 @@ private fun AlarmRowCard(
     alarm: AlarmEntity,
     use24Hour: Boolean,
     globalVibration: Boolean,
+    showGroupBadge: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit
@@ -715,17 +1007,15 @@ private fun AlarmRowCard(
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
-                        checked = alarm.enabled,
-                        onCheckedChange = onToggle,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
-                        ),
-                        modifier = Modifier.testTag("alarm_switch_${alarm.id}")
-                    )
-                }
+                Switch(
+                    checked = alarm.enabled,
+                    onCheckedChange = onToggle,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier.testTag("alarm_switch_${alarm.id}")
+                )
             }
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -759,6 +1049,19 @@ private fun AlarmRowCard(
                             color = (if (alarm.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 .copy(alpha = contentAlpha)
                         )
+                        if (showGroupBadge) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.tertiaryContainer
+                            ) {
+                                Text(
+                                    text = alarm.groupName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
 
                     Row(

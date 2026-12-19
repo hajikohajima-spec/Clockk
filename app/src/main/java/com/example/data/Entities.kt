@@ -16,7 +16,9 @@ data class AlarmEntity(
     val ringtoneUri: String = "",
     val ringtoneTitle: String = "Default Alarm",
     val isCustomAudio: Boolean = false,
-    val vibrate: Boolean = true
+    val vibrate: Boolean = true,
+    /** Optional group label (e.g. "Morning", "Work") for grouping and toggling alarms together. */
+    val groupName: String = ""
 )
 
 @Entity(tableName = "world_cities")

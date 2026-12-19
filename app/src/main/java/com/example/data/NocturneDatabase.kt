@@ -10,6 +10,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -62,7 +64,7 @@ interface WorldCityDao {
 
 @Database(
     entities = [AlarmEntity::class, WorldCityEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class NocturneDatabase : RoomDatabase() {
@@ -73,13 +75,20 @@ abstract class NocturneDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: NocturneDatabase? = null
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE alarms ADD COLUMN groupName TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): NocturneDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     NocturneDatabase::class.java,
                     "nocturne_clock.db"
-                ).fallbackToDestructiveMigration(true)
+                ).addMigrations(MIGRATION_1_2)
+                    .fallbackToDestructiveMigration(true)
                     .build()
                     .also { INSTANCE = it }
             }

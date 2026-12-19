@@ -38,14 +38,20 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -96,7 +102,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
-            NocturneTheme(darkTheme = settings.sleekDarkTheme) {
+            NocturneTheme(
+                darkTheme = settings.sleekDarkTheme,
+                dynamicColor = settings.materialYouEnabled
+            ) {
                 NocturneRoot(
                     viewModel = viewModel,
                     initialTab = startTab,
@@ -130,6 +139,15 @@ private fun NocturneRoot(
     var showSleepTimerSheet by remember { mutableStateOf(initialOpenSleepTimer) }
     var showAddWorldCitySheet by remember { mutableStateOf(false) }
     var showWeatherCitySheet by remember { mutableStateOf(false) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val existingGroups = remember(alarms) {
+        alarms.map { it.groupName.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
+    }
 
     // Return to Alarms tab on back press from secondary tabs
     BackHandler(enabled = currentTab != NocturneTab.ALARMS) {
@@ -198,7 +216,13 @@ private fun NocturneRoot(
     }
 
     val bg = MaterialTheme.colorScheme.background
-    val glowTop = if (settings.sleekDarkTheme) Color(0xFF141B29) else Color(0xFFEAEFF8)
+    val glowTop = if (settings.materialYouEnabled) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else if (settings.sleekDarkTheme) {
+        Color(0xFF141B29)
+    } else {
+        Color(0xFFEAEFF8)
+    }
 
     Box(
         modifier = Modifier
@@ -207,6 +231,7 @@ private fun NocturneRoot(
     ) {
         Scaffold(
             containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             contentWindowInsets = WindowInsets.safeDrawing,
             floatingActionButton = {
                 when (currentTab) {
@@ -305,7 +330,24 @@ private fun NocturneRoot(
                             if (enabled) ensureNotificationPermission()
                             viewModel.toggleAlarm(alarm, enabled)
                         },
-                        onDeleteAlarm = { viewModel.deleteAlarm(it) }
+                        onToggleAlarmGroup = { groupName, enabled ->
+                            if (enabled) ensureNotificationPermission()
+                            viewModel.toggleAlarmGroup(groupName, enabled)
+                        },
+                        onDeleteAlarm = { deleted ->
+                            viewModel.deleteAlarm(deleted)
+                            coroutineScope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                val res = snackbarHostState.showSnackbar(
+                                    message = if (deleted.label.isNotBlank()) "Deleted \"${deleted.label}\"" else "Alarm deleted",
+                                    actionLabel = "Undo",
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    viewModel.restoreAlarm(deleted)
+                                }
+                            }
+                        }
                     )
 
                     NocturneTab.WORLD -> WorldTimeScreen(
@@ -344,7 +386,8 @@ private fun NocturneRoot(
                         },
                         onOpenWeatherCityPicker = { showWeatherCitySheet = true },
                         onToggleCelsius = { viewModel.setUseCelsius(it) },
-                        onToggleDarkTheme = { viewModel.setSleekDarkTheme(it) }
+                        onToggleDarkTheme = { viewModel.setSleekDarkTheme(it) },
+                        onToggleMaterialYou = { viewModel.setMaterialYouEnabled(it) }
                     )
                 }
             }
@@ -354,6 +397,7 @@ private fun NocturneRoot(
     if (showAlarmEditor) {
         AlarmEditorSheet(
             initialAlarm = editingAlarm,
+            existingGroups = existingGroups,
             defaultRingtoneUri = settings.defaultRingtoneUri,
             defaultRingtoneTitle = settings.defaultRingtoneTitle,
             defaultRingtoneIsCustom = settings.defaultRingtoneIsCustom,

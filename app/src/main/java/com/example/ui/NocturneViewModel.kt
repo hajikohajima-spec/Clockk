@@ -228,10 +228,38 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun toggleAlarmGroup(groupName: String, enabled: Boolean) {
+        viewModelScope.launch {
+            val cfg = settingsRepo.getSettingsOnce()
+            val targetGroup = groupName.trim()
+            val groupAlarms = alarms.value.filter { it.groupName.trim() == targetGroup }
+            groupAlarms.forEach { alarm ->
+                val updated = alarm.copy(enabled = enabled)
+                alarmDao.update(updated)
+                if (enabled) {
+                    AlarmScheduler.scheduleAlarm(app, updated, cfg)
+                } else {
+                    AlarmScheduler.cancelAlarm(app, alarm.id)
+                }
+            }
+        }
+    }
+
     fun deleteAlarm(alarm: AlarmEntity) {
         viewModelScope.launch {
             AlarmScheduler.cancelAlarm(app, alarm.id)
             alarmDao.delete(alarm)
+        }
+    }
+
+    fun restoreAlarm(alarm: AlarmEntity) {
+        viewModelScope.launch {
+            val cfg = settingsRepo.getSettingsOnce()
+            val id = alarmDao.insert(alarm).toInt()
+            val restored = alarm.copy(id = id)
+            if (restored.enabled) {
+                AlarmScheduler.scheduleAlarm(app, restored, cfg)
+            }
         }
     }
 
@@ -458,6 +486,10 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
 
     fun setSleekDarkTheme(dark: Boolean) {
         viewModelScope.launch { settingsRepo.setSleekDarkTheme(dark) }
+    }
+
+    fun setMaterialYouEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.setMaterialYouEnabled(enabled) }
     }
 
     override fun onCleared() {

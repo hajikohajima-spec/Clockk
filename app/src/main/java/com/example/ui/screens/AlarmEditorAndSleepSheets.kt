@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,6 +80,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AlarmEditorSheet(
     initialAlarm: AlarmEntity?,
+    existingGroups: List<String>,
     defaultRingtoneUri: String,
     defaultRingtoneTitle: String,
     defaultRingtoneIsCustom: Boolean,
@@ -98,6 +100,13 @@ fun AlarmEditorSheet(
         is24Hour = use24Hour
     )
     var label by remember { mutableStateOf(initialAlarm?.label.orEmpty()) }
+    var groupName by remember { mutableStateOf(initialAlarm?.groupName.orEmpty()) }
+    val groupSuggestions = remember(existingGroups) {
+        (listOf("Morning", "Work", "Fitness", "Evening") + existingGroups)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+    }
     var repeatMask by remember { mutableIntStateOf(initialAlarm?.repeatDaysMask ?: 0) }
     var vibrate by remember { mutableStateOf(initialAlarm?.vibrate ?: true) }
     var ringtoneUri by remember { mutableStateOf(initialAlarm?.ringtoneUri ?: defaultRingtoneUri) }
@@ -162,6 +171,40 @@ fun AlarmEditorSheet(
                     .fillMaxWidth()
                     .testTag("alarm_label_input")
             )
+
+            // Optional alarm group
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = groupName,
+                    onValueChange = { groupName = it },
+                    label = { Text("Group (optional)") },
+                    placeholder = { Text("Morning, Work, Fitness...") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("alarm_group_input")
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    groupSuggestions.forEach { suggestion ->
+                        val selected = groupName.trim().equals(suggestion, ignoreCase = true)
+                        FilterChip(
+                            selected = selected,
+                            onClick = { groupName = if (selected) "" else suggestion },
+                            label = { Text(suggestion, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+                }
+            }
 
             // Repeat days
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,7 +316,8 @@ fun AlarmEditorSheet(
                             ringtoneUri = ringtoneUri,
                             ringtoneTitle = ringtoneTitle,
                             isCustomAudio = isCustomAudio,
-                            vibrate = vibrate
+                            vibrate = vibrate,
+                            groupName = groupName.trim()
                         )
                     )
                 },
