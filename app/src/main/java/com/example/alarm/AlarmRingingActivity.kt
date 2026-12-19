@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import com.example.NocturneApp
 import com.example.data.TimeFormatUtils
+import com.example.data.resolvedUse24Hour
 import com.example.ui.theme.NocturneTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -87,7 +88,7 @@ class AlarmRingingActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 val settings = app.settingsRepository.getSettingsOnce()
-                use24h = settings.use24HourFormat
+                use24h = settings.resolvedUse24Hour(this@AlarmRingingActivity)
                 snoozeMinutes = settings.snoozeDurationMinutes
                 dynamicColor = settings.materialYouEnabled
             }

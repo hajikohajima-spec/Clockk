@@ -47,6 +47,7 @@ import com.example.data.TimeFormatUtils
 import com.example.ui.StopwatchUiState
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.CoralLapSlow
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.MintLapFast
 import com.example.ui.theme.MonoPrecisionFont
 import kotlin.math.PI
@@ -62,6 +63,8 @@ fun StopwatchScreen(
     modifier: Modifier = Modifier
 ) {
     val (mainText, fracText) = TimeFormatUtils.formatStopwatchMillis(state.elapsedMillis)
+    val isDark = LocalIsDarkTheme.current
+    val titleColor = if (isDark) Color.White else Color.Black
     val primary = MaterialTheme.colorScheme.primary
     val trackColor = MaterialTheme.colorScheme.outlineVariant
     val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -94,12 +97,13 @@ fun StopwatchScreen(
                 Text(
                     text = "CHRONOGRAPH",
                     style = MaterialTheme.typography.labelMedium,
-                    color = primary,
+                    color = titleColor,
                     letterSpacing = 2.2.sp
                 )
                 Text(
                     text = "Stopwatch",
-                    style = MaterialTheme.typography.headlineLarge
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = titleColor
                 )
             }
             if (state.laps.isNotEmpty()) {

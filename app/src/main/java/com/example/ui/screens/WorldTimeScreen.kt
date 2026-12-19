@@ -53,6 +53,7 @@ import com.example.data.TimeFormatUtils
 import com.example.data.WorldCityEntity
 import com.example.ui.components.GlassCard
 import com.example.ui.components.SectionHeader
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.SkyMoonlight
 import com.example.widget.WorldTimeWidgetProvider
 import java.util.TimeZone
@@ -67,6 +68,8 @@ fun WorldTimeScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val isDark = LocalIsDarkTheme.current
+    val titleColor = if (isDark) Color.White else Color.Black
     val localZone = TimeZone.getDefault()
     val localDisplay = TimeFormatUtils.computeWorldTime(localZone.id, use24Hour, nowMs)
     val primary = MaterialTheme.colorScheme.primary
@@ -88,12 +91,13 @@ fun WorldTimeScreen(
                     Text(
                         text = "WORLD TIME",
                         style = MaterialTheme.typography.labelMedium,
-                        color = primary,
+                        color = titleColor,
                         letterSpacing = 2.2.sp
                     )
                     Text(
                         text = "Global Time Zones",
-                        style = MaterialTheme.typography.headlineLarge
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = titleColor
                     )
                 }
                 IconButton(

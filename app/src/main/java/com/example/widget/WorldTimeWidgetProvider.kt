@@ -13,6 +13,7 @@ import com.example.NocturneApp
 import com.example.R
 import com.example.data.TimeFormatUtils
 import com.example.data.WorldCityEntity
+import com.example.data.resolvedUse24Hour
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -66,6 +67,7 @@ class WorldTimeWidgetProvider : AppWidgetProvider() {
             )
         }
         val settings = app.settingsRepository.getSettingsOnce()
+        val effectiveUse24h = settings.resolvedUse24Hour(context)
 
         val slots = listOf(
             Triple(R.id.slot_1, R.id.slot_1_city, Pair(R.id.slot_1_time, R.id.slot_1_meta)),
@@ -102,10 +104,20 @@ class WorldTimeWidgetProvider : AppWidgetProvider() {
                 if (city == null) {
                     views.setViewVisibility(containerId, View.INVISIBLE)
                 } else {
-                    val info = TimeFormatUtils.computeWorldTime(city.zoneId, settings.use24HourFormat)
+                    val info = TimeFormatUtils.computeWorldTime(city.zoneId, effectiveUse24h)
                     views.setViewVisibility(containerId, View.VISIBLE)
                     views.setTextViewText(cityId, city.cityName)
                     views.setString(timeMeta.first, "setTimeZone", city.zoneId)
+                    views.setCharSequence(
+                        timeMeta.first,
+                        "setFormat12Hour",
+                        if (settings.followSystemTimeFormat) "h:mm" else if (effectiveUse24h) "HH:mm" else "h:mm"
+                    )
+                    views.setCharSequence(
+                        timeMeta.first,
+                        "setFormat24Hour",
+                        if (settings.followSystemTimeFormat) "HH:mm" else if (effectiveUse24h) "HH:mm" else "h:mm"
+                    )
                     views.setTextViewText(timeMeta.second, "${info.offsetText} · ${info.shortZone}")
                     views.setTextColor(
                         timeMeta.second,

@@ -114,6 +114,11 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshSystemTimeFormat()
+    }
 }
 
 @Composable
@@ -132,6 +137,8 @@ private fun NocturneRoot(
     val systemRingtones by viewModel.systemRingtones.collectAsStateWithLifecycle()
     val previewingUri by viewModel.previewingUri.collectAsStateWithLifecycle()
     val nowMs by viewModel.clockNowMs.collectAsStateWithLifecycle()
+    val systemIs24Hour by viewModel.systemIs24Hour.collectAsStateWithLifecycle()
+    val effectiveUse24Hour = if (settings.followSystemTimeFormat) systemIs24Hour else settings.use24HourFormat
 
     var currentTab by rememberSaveable { mutableStateOf(initialTab) }
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
@@ -311,6 +318,7 @@ private fun NocturneRoot(
                     NocturneTab.ALARMS -> AlarmsScreen(
                         alarms = alarms,
                         settings = settings,
+                        effectiveUse24Hour = effectiveUse24Hour,
                         nowMs = nowMs,
                         weatherState = weatherState,
                         sleepTimerState = sleepTimerState,
@@ -352,7 +360,7 @@ private fun NocturneRoot(
 
                     NocturneTab.WORLD -> WorldTimeScreen(
                         cities = worldCities,
-                        use24Hour = settings.use24HourFormat,
+                        use24Hour = effectiveUse24Hour,
                         nowMs = nowMs,
                         onAddCity = { showAddWorldCitySheet = true },
                         onRemoveCity = { viewModel.removeWorldCity(it) }
@@ -367,12 +375,15 @@ private fun NocturneRoot(
 
                     NocturneTab.SETTINGS -> SettingsScreen(
                         settings = settings,
+                        effectiveUse24Hour = effectiveUse24Hour,
+                        systemIs24Hour = systemIs24Hour,
                         ringtones = systemRingtones,
                         previewingUri = previewingUri,
                         onVolumeChange = { viewModel.setAlarmVolume(it) },
                         onVibrationToggle = { viewModel.setVibrationEnabled(it) },
                         onVibrationPatternChange = { viewModel.setVibrationPattern(it) },
                         onSnoozeDurationChange = { viewModel.setSnoozeDuration(it) },
+                        onFollowSystemTimeFormatToggle = { viewModel.setFollowSystemTimeFormat(it) },
                         onUse24HourToggle = { viewModel.setUse24HourFormat(it) },
                         onDefaultRingtoneChange = { uri, title, isCustom ->
                             viewModel.setDefaultRingtone(uri, title, isCustom)
@@ -402,7 +413,7 @@ private fun NocturneRoot(
             defaultRingtoneUri = settings.defaultRingtoneUri,
             defaultRingtoneTitle = settings.defaultRingtoneTitle,
             defaultRingtoneIsCustom = settings.defaultRingtoneIsCustom,
-            use24Hour = settings.use24HourFormat,
+            use24Hour = effectiveUse24Hour,
             hapticsEnabled = settings.hapticsEnabled,
             ringtones = systemRingtones,
             previewingUri = previewingUri,

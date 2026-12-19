@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,17 +77,21 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.RingtonePickerSheet
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.rememberSystemHaptics
+import com.example.ui.theme.LocalIsDarkTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    effectiveUse24Hour: Boolean,
+    systemIs24Hour: Boolean,
     ringtones: List<RingtoneOption>,
     previewingUri: String?,
     onVolumeChange: (Int) -> Unit,
     onVibrationToggle: (Boolean) -> Unit,
     onVibrationPatternChange: (VibrationPattern) -> Unit,
     onSnoozeDurationChange: (Int) -> Unit,
+    onFollowSystemTimeFormatToggle: (Boolean) -> Unit,
     onUse24HourToggle: (Boolean) -> Unit,
     onDefaultRingtoneChange: (uri: String, title: String, isCustom: Boolean) -> Unit,
     onRequestPickDeviceAudio: (onPicked: (uri: String, title: String) -> Unit) -> Unit,
@@ -101,6 +106,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val isDark = LocalIsDarkTheme.current
+    val titleColor = if (isDark) Color.White else Color.Black
     val haptics = rememberSystemHaptics(settings.hapticsEnabled)
     val primary = MaterialTheme.colorScheme.primary
     val snoozeOptions = listOf(5, 10, 15, 20, 30)
@@ -120,12 +127,13 @@ fun SettingsScreen(
                 Text(
                     text = "PREFERENCES",
                     style = MaterialTheme.typography.labelMedium,
-                    color = primary,
+                    color = titleColor,
                     letterSpacing = 2.2.sp
                 )
                 Text(
                     text = "Settings",
-                    style = MaterialTheme.typography.headlineLarge
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = titleColor
                 )
             }
         }
@@ -434,7 +442,7 @@ fun SettingsScreen(
                             text = TimeFormatUtils.formatTimeInline(
                                 settings.bedtimeHour,
                                 settings.bedtimeMinute,
-                                settings.use24HourFormat
+                                effectiveUse24Hour
                             ),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.tertiary
@@ -505,15 +513,51 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(Icons.Rounded.Schedule, contentDescription = null, tint = primary)
-                            Text("24-Hour Format", style = MaterialTheme.typography.titleMedium)
+                            Column {
+                                Text("Use Device Time Format", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = "Detected: ${if (systemIs24Hour) "24-hour" else "12-hour"} format",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         Switch(
-                            checked = settings.use24HourFormat,
-                            onCheckedChange = onUse24HourToggle,
-                            modifier = Modifier.testTag("settings_24h_switch")
+                            checked = settings.followSystemTimeFormat,
+                            onCheckedChange = {
+                                haptics.toggle()
+                                onFollowSystemTimeFormatToggle(it)
+                            },
+                            modifier = Modifier.testTag("settings_follow_system_time_switch")
                         )
+                    }
+
+                    if (!settings.followSystemTimeFormat) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(Icons.Rounded.Schedule, contentDescription = null, tint = primary)
+                                Text("24-Hour Format", style = MaterialTheme.typography.titleMedium)
+                            }
+                            Switch(
+                                checked = settings.use24HourFormat,
+                                onCheckedChange = {
+                                    haptics.toggle()
+                                    onUse24HourToggle(it)
+                                },
+                                modifier = Modifier.testTag("settings_24h_switch")
+                            )
+                        }
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -668,7 +712,7 @@ fun SettingsScreen(
         val pickerState = rememberTimePickerState(
             initialHour = settings.bedtimeHour,
             initialMinute = settings.bedtimeMinute,
-            is24Hour = settings.use24HourFormat
+            is24Hour = effectiveUse24Hour
         )
         var didInitBedtime by remember { mutableStateOf(false) }
         LaunchedEffect(pickerState.hour, pickerState.minute) {

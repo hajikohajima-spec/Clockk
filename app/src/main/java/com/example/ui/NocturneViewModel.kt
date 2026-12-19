@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.app.Application
 import android.os.SystemClock
+import android.text.format.DateFormat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.NocturneApp
@@ -81,6 +82,9 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
 
     private val _clockNowMs = MutableStateFlow(System.currentTimeMillis())
     val clockNowMs: StateFlow<Long> = _clockNowMs.asStateFlow()
+
+    private val _systemIs24Hour = MutableStateFlow(DateFormat.is24HourFormat(app))
+    val systemIs24Hour: StateFlow<Boolean> = _systemIs24Hour.asStateFlow()
 
     private var stopwatchJob: Job? = null
     private var stopwatchStartRealtime = 0L
@@ -455,6 +459,18 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
 
     fun setSnoozeDuration(minutes: Int) {
         viewModelScope.launch { settingsRepo.setSnoozeDuration(minutes) }
+    }
+
+    fun refreshSystemTimeFormat() {
+        _systemIs24Hour.value = DateFormat.is24HourFormat(app)
+        WorldTimeWidgetProvider.requestUpdateAll(app)
+    }
+
+    fun setFollowSystemTimeFormat(follow: Boolean) {
+        viewModelScope.launch {
+            settingsRepo.setFollowSystemTimeFormat(follow)
+            WorldTimeWidgetProvider.requestUpdateAll(app)
+        }
     }
 
     fun setUse24HourFormat(use24h: Boolean) {

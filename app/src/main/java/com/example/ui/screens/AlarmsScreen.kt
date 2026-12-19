@@ -79,6 +79,7 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.rememberSystemHaptics
 import com.example.ui.components.weatherIconForCode
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.MonoPrecisionFont
 import com.example.ui.theme.SkyMoonlight
 
@@ -89,6 +90,7 @@ private const val UNGROUPED_LABEL = "Ungrouped"
 fun AlarmsScreen(
     alarms: List<AlarmEntity>,
     settings: AppSettings,
+    effectiveUse24Hour: Boolean,
     nowMs: Long,
     weatherState: WeatherUiState,
     sleepTimerState: SleepTimerUiState,
@@ -138,8 +140,10 @@ fun AlarmsScreen(
         if (filter == null) groupedAlarms else groupedAlarms.filter { it.first == filter }
     }
 
+    val isDark = LocalIsDarkTheme.current
+    val titleColor = if (isDark) Color.White else Color.Black
     val primary = MaterialTheme.colorScheme.primary
-    val (clockTime, clockSec, clockPeriod) = TimeFormatUtils.formatLocalClockParts(settings.use24HourFormat, nowMs)
+    val (clockTime, clockSec, clockPeriod) = TimeFormatUtils.formatLocalClockParts(effectiveUse24Hour, nowMs)
     val dateLabel = TimeFormatUtils.formatFullDate(nowMs)
 
     LazyColumn(
@@ -160,7 +164,7 @@ fun AlarmsScreen(
                     Text(
                         text = "NOCTURNE",
                         style = MaterialTheme.typography.labelMedium,
-                        color = primary,
+                        color = titleColor,
                         letterSpacing = 2.4.sp
                     )
                     Text(
@@ -337,7 +341,7 @@ fun AlarmsScreen(
                     value = TimeFormatUtils.formatTimeInline(
                         settings.bedtimeHour,
                         settings.bedtimeMinute,
-                        settings.use24HourFormat
+                        effectiveUse24Hour
                     ),
                     subtitle = if (settings.bedtimeEnabled) {
                         "Remind ${TimeFormatUtils.formatMinutesUntilBedtime(settings.bedtimeHour, settings.bedtimeMinute)}"
@@ -469,7 +473,7 @@ fun AlarmsScreen(
                     items(groupList, key = { it.id }) { alarm ->
                         SwipeableAlarmItem(
                             alarm = alarm,
-                            use24Hour = settings.use24HourFormat,
+                            use24Hour = effectiveUse24Hour,
                             globalVibration = settings.vibrationEnabled,
                             hapticsEnabled = settings.hapticsEnabled,
                             showGroupBadge = !hasNamedGroups && alarm.groupName.isNotBlank(),

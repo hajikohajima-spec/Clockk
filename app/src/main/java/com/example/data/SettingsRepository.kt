@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import android.text.format.DateFormat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -29,6 +30,7 @@ data class AppSettings(
     val vibrationEnabled: Boolean = true,
     val vibrationPattern: VibrationPattern = VibrationPattern.PULSE,
     val snoozeDurationMinutes: Int = 10,
+    val followSystemTimeFormat: Boolean = true,
     val use24HourFormat: Boolean = false,
     val defaultRingtoneUri: String = "",
     val defaultRingtoneTitle: String = "Default Alarm",
@@ -51,6 +53,10 @@ data class AppSettings(
     val hapticsEnabled: Boolean = true
 )
 
+fun AppSettings.resolvedUse24Hour(context: Context): Boolean {
+    return if (followSystemTimeFormat) DateFormat.is24HourFormat(context) else use24HourFormat
+}
+
 class SettingsRepository(private val context: Context) {
 
     private object Keys {
@@ -58,6 +64,7 @@ class SettingsRepository(private val context: Context) {
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
         val VIBRATION_PATTERN = stringPreferencesKey("vibration_pattern")
         val SNOOZE_MINUTES = intPreferencesKey("snooze_minutes")
+        val FOLLOW_SYSTEM_TIME_FORMAT = booleanPreferencesKey("follow_system_time_format")
         val USE_24H = booleanPreferencesKey("use_24h")
         val DEFAULT_RINGTONE_URI = stringPreferencesKey("default_ringtone_uri")
         val DEFAULT_RINGTONE_TITLE = stringPreferencesKey("default_ringtone_title")
@@ -89,6 +96,7 @@ class SettingsRepository(private val context: Context) {
             vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true,
             vibrationPattern = pattern,
             snoozeDurationMinutes = prefs[Keys.SNOOZE_MINUTES] ?: 10,
+            followSystemTimeFormat = prefs[Keys.FOLLOW_SYSTEM_TIME_FORMAT] ?: true,
             use24HourFormat = prefs[Keys.USE_24H] ?: false,
             defaultRingtoneUri = prefs[Keys.DEFAULT_RINGTONE_URI] ?: "",
             defaultRingtoneTitle = prefs[Keys.DEFAULT_RINGTONE_TITLE] ?: "Default Alarm",
@@ -128,6 +136,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSnoozeDuration(minutes: Int) {
         context.nocturneDataStore.edit { it[Keys.SNOOZE_MINUTES] = minutes.coerceIn(1, 60) }
+    }
+
+    suspend fun setFollowSystemTimeFormat(follow: Boolean) {
+        context.nocturneDataStore.edit { it[Keys.FOLLOW_SYSTEM_TIME_FORMAT] = follow }
     }
 
     suspend fun setUse24HourFormat(use24h: Boolean) {
