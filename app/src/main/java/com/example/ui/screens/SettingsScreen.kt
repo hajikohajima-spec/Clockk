@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,9 +30,11 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.Snooze
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Widgets
@@ -47,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +75,7 @@ import com.example.ui.components.DayChipRow
 import com.example.ui.components.GlassCard
 import com.example.ui.components.RingtonePickerSheet
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.rememberSystemHaptics
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,9 +97,11 @@ fun SettingsScreen(
     onToggleCelsius: (Boolean) -> Unit,
     onToggleDarkTheme: (Boolean) -> Unit,
     onToggleMaterialYou: (Boolean) -> Unit,
+    onToggleHaptics: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptics = rememberSystemHaptics(settings.hapticsEnabled)
     val primary = MaterialTheme.colorScheme.primary
     val snoozeOptions = listOf(5, 10, 15, 20, 30)
 
@@ -160,13 +171,54 @@ fun SettingsScreen(
                         }
                         Slider(
                             value = settings.alarmVolume.toFloat(),
-                            onValueChange = { onVolumeChange(it.toInt()) },
+                            onValueChange = {
+                                val next = it.toInt()
+                                if (next / 5 != settings.alarmVolume / 5) haptics.clockTick()
+                                onVolumeChange(next)
+                            },
                             valueRange = 0f..100f,
                             colors = SliderDefaults.colors(
                                 thumbColor = primary,
                                 activeTrackColor = primary
                             ),
                             modifier = Modifier.testTag("settings_volume_slider")
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // System Haptics toggle (follows device system touch vibration)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.TouchApp, contentDescription = null, tint = primary)
+                            Column {
+                                Text("Alarm & Time Haptics", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = "Follows your system touch vibration setting",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = settings.hapticsEnabled,
+                            onCheckedChange = {
+                                onToggleHaptics(it)
+                                if (it) haptics.confirm()
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = primary
+                            ),
+                            modifier = Modifier.testTag("settings_haptics_switch")
                         )
                     }
 
@@ -224,7 +276,10 @@ fun SettingsScreen(
                                             .weight(1f)
                                             .height(48.dp)
                                             .clip(RoundedCornerShape(14.dp))
-                                            .clickable { onVibrationPatternChange(pattern) }
+                                            .clickable {
+                                                haptics.lightTap()
+                                                onVibrationPatternChange(pattern)
+                                            }
                                     ) {
                                         androidx.compose.foundation.layout.Box(
                                             contentAlignment = Alignment.Center,
@@ -274,7 +329,10 @@ fun SettingsScreen(
                                         .weight(1f)
                                         .height(48.dp)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .clickable { onSnoozeDurationChange(mins) }
+                                        .clickable {
+                                            haptics.lightTap()
+                                            onSnoozeDurationChange(mins)
+                                        }
                                         .testTag("snooze_option_$mins")
                                 ) {
                                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
@@ -531,6 +589,52 @@ fun SettingsScreen(
                         }
                         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    val canFullScreen = remember(context) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                            nm.canUseFullScreenIntent()
+                        } else {
+                            true
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                haptics.lightTap()
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                    runCatching {
+                                        val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                                            data = Uri.parse("package:${context.packageName}")
+                                        }
+                                        context.startActivity(intent)
+                                    }
+                                }
+                            }
+                            .padding(vertical = 4.dp)
+                            .testTag("settings_lock_screen_wake_row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.ScreenLockPortrait, contentDescription = null, tint = primary)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Wake Screen on Lock", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = if (canFullScreen) "Enabled · Alarms light up locked screen"
+                                else "Tap to allow full-screen alarms when locked",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (canFullScreen) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }
@@ -566,6 +670,14 @@ fun SettingsScreen(
             initialMinute = settings.bedtimeMinute,
             is24Hour = settings.use24HourFormat
         )
+        var didInitBedtime by remember { mutableStateOf(false) }
+        LaunchedEffect(pickerState.hour, pickerState.minute) {
+            if (didInitBedtime) {
+                haptics.clockTick()
+            } else {
+                didInitBedtime = true
+            }
+        }
         AlertDialog(
             onDismissRequest = { showBedtimeTimeDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -574,6 +686,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.confirm()
                         onBedtimeChange(true, pickerState.hour, pickerState.minute, settings.bedtimeDaysMask)
                         showBedtimeTimeDialog = false
                     }

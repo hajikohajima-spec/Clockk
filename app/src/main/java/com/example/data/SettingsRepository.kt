@@ -47,7 +47,8 @@ data class AppSettings(
     val sleepTimerTotalMs: Long = 0L,
     val sleepTimerFadeOut: Boolean = true,
     val sleekDarkTheme: Boolean = true,
-    val materialYouEnabled: Boolean = false
+    val materialYouEnabled: Boolean = false,
+    val hapticsEnabled: Boolean = true
 )
 
 class SettingsRepository(private val context: Context) {
@@ -76,6 +77,7 @@ class SettingsRepository(private val context: Context) {
         val SLEEP_TIMER_FADE = booleanPreferencesKey("sleep_timer_fade")
         val SLEEK_DARK_THEME = booleanPreferencesKey("sleek_dark_theme")
         val MATERIAL_YOU_ENABLED = booleanPreferencesKey("material_you_enabled")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
     }
 
     val settingsFlow: Flow<AppSettings> = context.nocturneDataStore.data.map { prefs ->
@@ -105,7 +107,8 @@ class SettingsRepository(private val context: Context) {
             sleepTimerTotalMs = prefs[Keys.SLEEP_TIMER_TOTAL] ?: 0L,
             sleepTimerFadeOut = prefs[Keys.SLEEP_TIMER_FADE] ?: true,
             sleekDarkTheme = prefs[Keys.SLEEK_DARK_THEME] ?: true,
-            materialYouEnabled = prefs[Keys.MATERIAL_YOU_ENABLED] ?: false
+            materialYouEnabled = prefs[Keys.MATERIAL_YOU_ENABLED] ?: false,
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true
         )
     }
 
@@ -182,5 +185,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setMaterialYouEnabled(enabled: Boolean) {
         context.nocturneDataStore.edit { it[Keys.MATERIAL_YOU_ENABLED] = enabled }
+    }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) {
+        context.nocturneDataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
     }
 }

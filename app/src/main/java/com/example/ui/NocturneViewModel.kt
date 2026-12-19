@@ -492,6 +492,10 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { settingsRepo.setMaterialYouEnabled(enabled) }
     }
 
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.setHapticsEnabled(enabled) }
+    }
+
     override fun onCleared() {
         super.onCleared()
         stopPreviewSound()

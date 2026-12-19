@@ -25,6 +25,9 @@ class AlarmReceiver : BroadcastReceiver() {
         val vibrate = intent.getBooleanExtra(AlarmScheduler.EXTRA_VIBRATE, true)
         val isSnooze = intent.getBooleanExtra(AlarmScheduler.EXTRA_IS_SNOOZE, false)
 
+        // Immediately wake CPU & screen so locked/dozing devices display the ringing alarm
+        AlarmWakeLockManager.acquire(context)
+
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -87,6 +90,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     .setContentText("Tap to open or dismiss")
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setOngoing(true)
                     .setAutoCancel(false)
                     .setFullScreenIntent(fullScreenPending, true)
@@ -126,6 +130,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
             AlarmScheduler.ACTION_DISMISS -> {
                 RingtoneHelper.stopPreview()
                 RingtoneHelper.cancelVibration(context)
+                AlarmWakeLockManager.releaseAll()
                 nm.cancel(NOTIF_ALARM_BASE + alarmId.coerceAtLeast(1))
             }
 
@@ -135,6 +140,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
                 val vibrate = intent.getBooleanExtra(AlarmScheduler.EXTRA_VIBRATE, true)
                 RingtoneHelper.stopPreview()
                 RingtoneHelper.cancelVibration(context)
+                AlarmWakeLockManager.releaseAll()
                 nm.cancel(NOTIF_ALARM_BASE + alarmId.coerceAtLeast(1))
                 val pendingResult = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {

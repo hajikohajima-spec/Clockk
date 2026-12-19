@@ -77,6 +77,7 @@ import com.example.data.WeatherUiState
 import com.example.ui.SleepTimerUiState
 import com.example.ui.components.GlassCard
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.rememberSystemHaptics
 import com.example.ui.components.weatherIconForCode
 import com.example.ui.theme.MonoPrecisionFont
 import com.example.ui.theme.SkyMoonlight
@@ -102,6 +103,7 @@ fun AlarmsScreen(
     onDeleteAlarm: (AlarmEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberSystemHaptics(settings.hapticsEnabled)
     val nextAlarmTrigger = remember(alarms, nowMs) {
         alarms.filter { it.enabled }
             .minOfOrNull {
@@ -382,7 +384,10 @@ fun AlarmsScreen(
                         label = "All",
                         count = alarms.size,
                         selected = selectedFilterGroup == null,
-                        onClick = { selectedFilterGroup = null }
+                        onClick = {
+                            haptics.lightTap()
+                            selectedFilterGroup = null
+                        }
                     )
                     groupedAlarms.forEach { (key, list) ->
                         val title = key.ifEmpty { UNGROUPED_LABEL }
@@ -391,6 +396,7 @@ fun AlarmsScreen(
                             count = list.size,
                             selected = selectedFilterGroup == key,
                             onClick = {
+                                haptics.lightTap()
                                 selectedFilterGroup = if (selectedFilterGroup == key) null else key
                             }
                         )
@@ -447,8 +453,14 @@ fun AlarmsScreen(
                             totalCount = groupList.size,
                             allEnabled = groupList.any { it.enabled },
                             collapsed = isCollapsed,
-                            onToggleExpand = { collapsedGroups[groupKey] = !isCollapsed },
-                            onToggleAll = { enableAll -> onToggleAlarmGroup(groupKey, enableAll) }
+                            onToggleExpand = {
+                                haptics.lightTap()
+                                collapsedGroups[groupKey] = !isCollapsed
+                            },
+                            onToggleAll = { enableAll ->
+                                haptics.toggle()
+                                onToggleAlarmGroup(groupKey, enableAll)
+                            }
                         )
                     }
                 }
@@ -459,10 +471,17 @@ fun AlarmsScreen(
                             alarm = alarm,
                             use24Hour = settings.use24HourFormat,
                             globalVibration = settings.vibrationEnabled,
+                            hapticsEnabled = settings.hapticsEnabled,
                             showGroupBadge = !hasNamedGroups && alarm.groupName.isNotBlank(),
                             onClick = { onEditAlarm(alarm) },
-                            onToggle = { onToggleAlarm(alarm, it) },
-                            onDelete = { onDeleteAlarm(alarm) }
+                            onToggle = {
+                                haptics.toggle()
+                                onToggleAlarm(alarm, it)
+                            },
+                            onDelete = {
+                                haptics.deleteFeedback()
+                                onDeleteAlarm(alarm)
+                            }
                         )
                     }
                 }
@@ -600,14 +619,17 @@ private fun SwipeableAlarmItem(
     alarm: AlarmEntity,
     use24Hour: Boolean,
     globalVibration: Boolean,
+    hapticsEnabled: Boolean,
     showGroupBadge: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
+    val haptics = rememberSystemHaptics(hapticsEnabled)
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             if (value == SwipeToDismissBoxValue.EndToStart) {
+                haptics.deleteFeedback()
                 onDelete()
                 true
             } else {

@@ -1,6 +1,5 @@
 package com.example.alarm
 
-import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
@@ -84,14 +83,16 @@ class AlarmRingingActivity : ComponentActivity() {
         setContent {
             var use24h by remember { mutableStateOf(false) }
             var snoozeMinutes by remember { mutableStateOf(10) }
+            var dynamicColor by remember { mutableStateOf(false) }
 
             LaunchedEffect(Unit) {
                 val settings = app.settingsRepository.getSettingsOnce()
                 use24h = settings.use24HourFormat
                 snoozeMinutes = settings.snoozeDurationMinutes
+                dynamicColor = settings.materialYouEnabled
             }
 
-            NocturneTheme(darkTheme = true) {
+            NocturneTheme(darkTheme = true, dynamicColor = dynamicColor) {
                 AlarmRingingScreen(
                     label = label.ifBlank { "Wake Up" },
                     use24Hour = use24h,
@@ -120,27 +121,36 @@ class AlarmRingingActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        AlarmWakeLockManager.releaseAll()
+        super.onDestroy()
+    }
+
     private fun stopAlert(alarmId: Int) {
         RingtoneHelper.stopPreview()
         RingtoneHelper.cancelVibration(this)
+        AlarmWakeLockManager.releaseAll()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancel(20_000 + alarmId.coerceAtLeast(1))
     }
 
     private fun configureLockScreen() {
+        // Show cleanly over the lock screen and keep the screen awake without requiring unlock
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-            km?.requestDismissKeyguard(this, null)
-        } else {
-            @Suppress("DEPRECATION")
-            window.addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-            )
         }
+        @Suppress("DEPRECATION")
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON or
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                } else 0
+        )
+        // Release temporary screen wake lock now that the window itself holds FLAG_KEEP_SCREEN_ON
+        AlarmWakeLockManager.releaseScreenLock()
     }
 }
 

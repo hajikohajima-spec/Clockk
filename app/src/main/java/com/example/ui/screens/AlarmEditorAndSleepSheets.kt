@@ -49,6 +49,7 @@ import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +73,7 @@ import com.example.data.TimeFormatUtils
 import com.example.ui.SleepTimerUiState
 import com.example.ui.components.DayChipRow
 import com.example.ui.components.RingtonePickerSheet
+import com.example.ui.components.rememberSystemHaptics
 import com.example.ui.theme.MonoPrecisionFont
 import com.example.ui.theme.SkyMoonlight
 import kotlin.math.roundToInt
@@ -85,6 +87,7 @@ fun AlarmEditorSheet(
     defaultRingtoneTitle: String,
     defaultRingtoneIsCustom: Boolean,
     use24Hour: Boolean,
+    hapticsEnabled: Boolean,
     ringtones: List<RingtoneOption>,
     previewingUri: String?,
     onTogglePreview: (String) -> Unit,
@@ -94,11 +97,20 @@ fun AlarmEditorSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = rememberSystemHaptics(hapticsEnabled)
     val timeState = rememberTimePickerState(
         initialHour = initialAlarm?.hour ?: 7,
         initialMinute = initialAlarm?.minute ?: 0,
         is24Hour = use24Hour
     )
+    var didInitTime by remember { mutableStateOf(false) }
+    LaunchedEffect(timeState.hour, timeState.minute) {
+        if (didInitTime) {
+            haptics.clockTick()
+        } else {
+            didInitTime = true
+        }
+    }
     var label by remember { mutableStateOf(initialAlarm?.label.orEmpty()) }
     var groupName by remember { mutableStateOf(initialAlarm?.groupName.orEmpty()) }
     val groupSuggestions = remember(existingGroups) {
@@ -195,7 +207,10 @@ fun AlarmEditorSheet(
                         val selected = groupName.trim().equals(suggestion, ignoreCase = true)
                         FilterChip(
                             selected = selected,
-                            onClick = { groupName = if (selected) "" else suggestion },
+                            onClick = {
+                                haptics.lightTap()
+                                groupName = if (selected) "" else suggestion
+                            },
                             label = { Text(suggestion, maxLines = 1) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -222,7 +237,10 @@ fun AlarmEditorSheet(
                 }
                 DayChipRow(
                     mask = repeatMask,
-                    onToggleDay = { repeatMask = TimeFormatUtils.toggleDay(repeatMask, it) }
+                    onToggleDay = {
+                        haptics.lightTap()
+                        repeatMask = TimeFormatUtils.toggleDay(repeatMask, it)
+                    }
                 )
             }
 
@@ -297,13 +315,17 @@ fun AlarmEditorSheet(
                 }
                 Switch(
                     checked = vibrate,
-                    onCheckedChange = { vibrate = it },
+                    onCheckedChange = {
+                        haptics.toggle()
+                        vibrate = it
+                    },
                     modifier = Modifier.testTag("alarm_vibrate_switch")
                 )
             }
 
             Button(
                 onClick = {
+                    haptics.confirm()
                     onStopPreview()
                     onSave(
                         AlarmEntity(
@@ -372,6 +394,7 @@ fun AlarmEditorSheet(
 @Composable
 fun SleepTimerSheet(
     state: SleepTimerUiState,
+    hapticsEnabled: Boolean,
     onSelectMinutes: (Int) -> Unit,
     onStart: (Int) -> Unit,
     onAddFiveMinutes: () -> Unit,
@@ -379,6 +402,7 @@ fun SleepTimerSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = rememberSystemHaptics(hapticsEnabled)
     val presets = listOf(5, 15, 30, 45, 60, 90)
     val progress = if (state.running && state.totalMillis > 0L) {
         (state.remainingMillis.toFloat() / state.totalMillis.toFloat()).coerceIn(0f, 1f)
@@ -473,7 +497,10 @@ fun SleepTimerSheet(
                     presets.take(3).forEach { mins ->
                         FilterChip(
                             selected = state.selectedMinutes == mins,
-                            onClick = { onSelectMinutes(mins) },
+                            onClick = {
+                                haptics.lightTap()
+                                onSelectMinutes(mins)
+                            },
                             label = { Text("${mins}m") },
                             modifier = Modifier.weight(1f),
                             colors = FilterChipDefaults.filterChipColors(
@@ -490,7 +517,10 @@ fun SleepTimerSheet(
                     presets.drop(3).forEach { mins ->
                         FilterChip(
                             selected = state.selectedMinutes == mins,
-                            onClick = { onSelectMinutes(mins) },
+                            onClick = {
+                                haptics.lightTap()
+                                onSelectMinutes(mins)
+                            },
                             label = { Text("${mins}m") },
                             modifier = Modifier.weight(1f),
                             colors = FilterChipDefaults.filterChipColors(
@@ -511,7 +541,11 @@ fun SleepTimerSheet(
                     }
                     Slider(
                         value = state.selectedMinutes.toFloat(),
-                        onValueChange = { onSelectMinutes(it.roundToInt()) },
+                        onValueChange = {
+                            val next = it.roundToInt()
+                            if (next != state.selectedMinutes) haptics.clockTick()
+                            onSelectMinutes(next)
+                        },
                         valueRange = 5f..120f,
                         colors = SliderDefaults.colors(
                             thumbColor = SkyMoonlight,
@@ -521,7 +555,10 @@ fun SleepTimerSheet(
                 }
 
                 Button(
-                    onClick = { onStart(state.selectedMinutes) },
+                    onClick = {
+                        haptics.confirm()
+                        onStart(state.selectedMinutes)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)

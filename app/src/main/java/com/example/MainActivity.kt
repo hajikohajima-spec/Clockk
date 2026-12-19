@@ -387,7 +387,8 @@ private fun NocturneRoot(
                         onOpenWeatherCityPicker = { showWeatherCitySheet = true },
                         onToggleCelsius = { viewModel.setUseCelsius(it) },
                         onToggleDarkTheme = { viewModel.setSleekDarkTheme(it) },
-                        onToggleMaterialYou = { viewModel.setMaterialYouEnabled(it) }
+                        onToggleMaterialYou = { viewModel.setMaterialYouEnabled(it) },
+                        onToggleHaptics = { viewModel.setHapticsEnabled(it) }
                     )
                 }
             }
@@ -402,6 +403,7 @@ private fun NocturneRoot(
             defaultRingtoneTitle = settings.defaultRingtoneTitle,
             defaultRingtoneIsCustom = settings.defaultRingtoneIsCustom,
             use24Hour = settings.use24HourFormat,
+            hapticsEnabled = settings.hapticsEnabled,
             ringtones = systemRingtones,
             previewingUri = previewingUri,
             onTogglePreview = { viewModel.togglePreviewSound(it) },
@@ -424,6 +426,7 @@ private fun NocturneRoot(
     if (showSleepTimerSheet) {
         SleepTimerSheet(
             state = sleepTimerState,
+            hapticsEnabled = settings.hapticsEnabled,
             onSelectMinutes = { viewModel.selectSleepTimerMinutes(it) },
             onStart = { mins ->
                 ensureNotificationPermission()
