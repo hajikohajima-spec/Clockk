@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -94,6 +95,7 @@ fun AlarmEditorSheet(
     onStopPreview: () -> Unit,
     onRequestPickDeviceAudio: (onPicked: (uri: String, title: String) -> Unit) -> Unit,
     onSave: (AlarmEntity) -> Unit,
+    onDuplicate: ((AlarmEntity) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -357,6 +359,39 @@ fun AlarmEditorSheet(
                     text = if (initialAlarm == null) "Save Alarm" else "Update Alarm",
                     style = MaterialTheme.typography.titleMedium
                 )
+            }
+
+            if (initialAlarm != null && onDuplicate != null) {
+                OutlinedButton(
+                    onClick = {
+                        haptics.confirm()
+                        onStopPreview()
+                        onDuplicate(
+                            AlarmEntity(
+                                id = 0,
+                                hour = timeState.hour,
+                                minute = timeState.minute,
+                                label = label.trim(),
+                                enabled = true,
+                                repeatDaysMask = repeatMask,
+                                ringtoneUri = ringtoneUri,
+                                ringtoneTitle = ringtoneTitle,
+                                isCustomAudio = isCustomAudio,
+                                vibrate = vibrate,
+                                groupName = groupName.trim()
+                            )
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("editor_copy_alarm_button"),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Copy as New Alarm")
+                }
             }
         }
     }

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.AddAlarm
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -74,8 +75,10 @@ import com.example.data.AlarmEntity
 import com.example.data.AppSettings
 import com.example.data.TimeFormatUtils
 import com.example.data.WeatherUiState
+import com.example.media.NowPlayingState
 import com.example.ui.SleepTimerUiState
 import com.example.ui.components.GlassCard
+import com.example.ui.components.MiniMusicPlayerCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.rememberSystemHaptics
 import com.example.ui.components.weatherIconForCode
@@ -94,6 +97,11 @@ fun AlarmsScreen(
     nowMs: Long,
     weatherState: WeatherUiState,
     sleepTimerState: SleepTimerUiState,
+    nowPlaying: NowPlayingState,
+    onConnectMusicAccess: () -> Unit,
+    onMusicPrevious: () -> Unit,
+    onMusicPlayPause: () -> Unit,
+    onMusicNext: () -> Unit,
     onRefreshWeather: () -> Unit,
     onOpenWeatherCityPicker: () -> Unit,
     onOpenSleepTimer: () -> Unit,
@@ -102,6 +110,7 @@ fun AlarmsScreen(
     onEditAlarm: (AlarmEntity) -> Unit,
     onToggleAlarm: (AlarmEntity, Boolean) -> Unit,
     onToggleAlarmGroup: (String, Boolean) -> Unit,
+    onDuplicateAlarm: (AlarmEntity) -> Unit,
     onDeleteAlarm: (AlarmEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -312,6 +321,29 @@ fun AlarmsScreen(
             )
         }
 
+        // Compact Music Player Card on Main Menu
+        item {
+            MiniMusicPlayerCard(
+                state = nowPlaying,
+                onConnectAccess = {
+                    haptics.lightTap()
+                    onConnectMusicAccess()
+                },
+                onPrevious = {
+                    haptics.lightTap()
+                    onMusicPrevious()
+                },
+                onPlayPause = {
+                    haptics.toggle()
+                    onMusicPlayPause()
+                },
+                onNext = {
+                    haptics.lightTap()
+                    onMusicNext()
+                }
+            )
+        }
+
         // Quick Strip: Sleep Timer & Bedtime Reminder
         item {
             Row(
@@ -482,6 +514,10 @@ fun AlarmsScreen(
                                 haptics.toggle()
                                 onToggleAlarm(alarm, it)
                             },
+                            onDuplicate = {
+                                haptics.confirm()
+                                onDuplicateAlarm(alarm)
+                            },
                             onDelete = {
                                 haptics.deleteFeedback()
                                 onDeleteAlarm(alarm)
@@ -627,6 +663,7 @@ private fun SwipeableAlarmItem(
     showGroupBadge: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
+    onDuplicate: () -> Unit,
     onDelete: () -> Unit
 ) {
     val haptics = rememberSystemHaptics(hapticsEnabled)
@@ -691,6 +728,7 @@ private fun SwipeableAlarmItem(
             showGroupBadge = showGroupBadge,
             onClick = onClick,
             onToggle = onToggle,
+            onDuplicate = onDuplicate,
             onDelete = onDelete
         )
     }
@@ -979,6 +1017,7 @@ private fun AlarmRowCard(
     showGroupBadge: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
+    onDuplicate: () -> Unit,
     onDelete: () -> Unit
 ) {
     val (timeText, periodText) = TimeFormatUtils.formatTime(alarm.hour, alarm.minute, use24Hour)
@@ -1123,16 +1162,30 @@ private fun AlarmRowCard(
                     }
                 }
 
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.testTag("alarm_delete_${alarm.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete alarm",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onDuplicate,
+                        modifier = Modifier.testTag("alarm_copy_${alarm.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = "Copy alarm",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.testTag("alarm_delete_${alarm.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = "Delete alarm",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }

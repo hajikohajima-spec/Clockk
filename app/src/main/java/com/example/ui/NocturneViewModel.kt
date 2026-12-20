@@ -267,6 +267,16 @@ class NocturneViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun duplicateAlarm(alarm: AlarmEntity) {
+        viewModelScope.launch {
+            val cfg = settingsRepo.getSettingsOnce()
+            val copyLabel = if (alarm.label.isBlank()) "" else "${alarm.label.trim()} (Copy)"
+            val copy = alarm.copy(id = 0, label = copyLabel, enabled = true)
+            val newId = alarmDao.insert(copy).toInt()
+            AlarmScheduler.scheduleAlarm(app, copy.copy(id = newId), cfg)
+        }
+    }
+
     // ---- Ringtone Preview ----
 
     fun togglePreviewSound(uri: String, volumePercent: Int? = null) {

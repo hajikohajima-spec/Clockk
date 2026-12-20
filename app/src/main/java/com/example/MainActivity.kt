@@ -63,6 +63,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alarm.RingtoneHelper
 import com.example.data.AlarmEntity
+import com.example.media.NocturneMediaController
 import com.example.ui.NocturneViewModel
 import com.example.ui.components.CityPickerSheet
 import com.example.ui.screens.AlarmEditorSheet
@@ -118,6 +119,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshSystemTimeFormat()
+        NocturneMediaController.refresh(this)
     }
 }
 
@@ -139,6 +141,11 @@ private fun NocturneRoot(
     val nowMs by viewModel.clockNowMs.collectAsStateWithLifecycle()
     val systemIs24Hour by viewModel.systemIs24Hour.collectAsStateWithLifecycle()
     val effectiveUse24Hour = if (settings.followSystemTimeFormat) systemIs24Hour else settings.use24HourFormat
+    val nowPlaying by NocturneMediaController.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        NocturneMediaController.refresh(context)
+    }
 
     var currentTab by rememberSaveable { mutableStateOf(initialTab) }
     var editingAlarm by remember { mutableStateOf<AlarmEntity?>(null) }
@@ -322,6 +329,11 @@ private fun NocturneRoot(
                         nowMs = nowMs,
                         weatherState = weatherState,
                         sleepTimerState = sleepTimerState,
+                        nowPlaying = nowPlaying,
+                        onConnectMusicAccess = { NocturneMediaController.openNotificationAccessSettings(context) },
+                        onMusicPrevious = { NocturneMediaController.skipPrevious(context) },
+                        onMusicPlayPause = { NocturneMediaController.playPause(context) },
+                        onMusicNext = { NocturneMediaController.skipNext(context) },
                         onRefreshWeather = { viewModel.refreshWeather() },
                         onOpenWeatherCityPicker = { showWeatherCitySheet = true },
                         onOpenSleepTimer = { showSleepTimerSheet = true },
@@ -341,6 +353,17 @@ private fun NocturneRoot(
                         onToggleAlarmGroup = { groupName, enabled ->
                             if (enabled) ensureNotificationPermission()
                             viewModel.toggleAlarmGroup(groupName, enabled)
+                        },
+                        onDuplicateAlarm = { original ->
+                            ensureNotificationPermission()
+                            viewModel.duplicateAlarm(original)
+                            coroutineScope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(
+                                    message = if (original.label.isNotBlank()) "Copied \"${original.label}\"" else "Alarm copied",
+                                    duration = SnackbarDuration.Short
+                                )
+                            }
                         },
                         onDeleteAlarm = { deleted ->
                             viewModel.deleteAlarm(deleted)
@@ -425,6 +448,19 @@ private fun NocturneRoot(
                 viewModel.saveAlarm(saved)
                 showAlarmEditor = false
                 editingAlarm = null
+            },
+            onDuplicate = { copy ->
+                ensureNotificationPermission()
+                viewModel.duplicateAlarm(copy)
+                showAlarmEditor = false
+                editingAlarm = null
+                coroutineScope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        message = if (copy.label.isNotBlank()) "Copied \"${copy.label}\"" else "Alarm copied",
+                        duration = SnackbarDuration.Short
+                    )
+                }
             },
             onDismiss = {
                 viewModel.stopPreviewSound()
